@@ -28,7 +28,7 @@ One command, unattended: **`make test`** (needs Docker, `uv`, `pnpm`). It runs e
 
 Each safeguard was removed once in a scratch copy and the suite rerun; every removal failed at least one test (details per problem in the decision record). Two gaps were found this way and closed: an untested quarter filter on Rocks, and a 404 that leaked whether a record existed in another team.
 
-The method has a blind spot: it removes safeguards that exist, so it can't reveal one that was never written. An external review found such a case (a change landing between a browser's first fetch and its subscription). It now has a test that deliberately acts inside that gap, and I watched that test fail on the old code before fixing it.
+The method has a blind spot: it removes safeguards that exist, so it can't reveal one that was never written. An external review by Codex found such a case (a change landing between a browser's first fetch and its subscription). It now has a test that deliberately acts inside that gap, and I watched that test fail on the old code before fixing it.
 
 ## Failure artifact
 
