@@ -16,7 +16,7 @@ Open **http://localhost:3000**, pick a seeded user, and open a second browser (o
 
 ## Test
 ```bash
-make test     # every layer, unattended: 358 pytest (rules, DB, API) + 8 Playwright tests, run in Chromium and in Firefox
+make test     # every layer, unattended: 376 pytest (rules, DB, API) + 9 Playwright tests, run in Chromium and in Firefox
 ```
 Requires Docker, [uv](https://docs.astral.sh/uv/) and pnpm (`make test-api` / `make e2e` run one layer). **[docs/testing.md](docs/testing.md)**: fixture and clock strategy, and the committed failure trace in `docs/artifacts/`.
 
@@ -31,6 +31,7 @@ It reseeds a database and prints the JSON for `APP_NOW`; the default-date output
 - **Lost-update protection.** Scores and Issues carry a `version`; the UI sends the one the user **saw when they started editing**, and a stale save gets **409 `stale_write`** saying who changed it (*"Blake Brooks changed this to 2.5 a moment ago. Your 3.4 wasn't saved."*). One conditional `UPDATE … WHERE version = :seen` decides (8 simultaneous saves → one winner).
 - **Make it an Issue from an off-track Rock or an overdue To-Do**, with the same no-duplicates rule and code path; eligibility is checked on the server under a lock.
 - **Audit trail.** Every change records who, what (before → after) and when, in the same transaction; refused writes and no-ops record nothing. `audit_events` is append-only twice over: a trigger rejects UPDATE, DELETE and TRUNCATE, and the API runs as a least-privilege database role: it can append events (never choosing their id or place) but not change or remove them, writes only the tables it must, and owns nothing. Only `seed --reset`, as the owner, may purge it, by opt-in. Read it at `GET /teams/{id}/audit` (paginated, or one record's history) or in the live **Activity** card; a coverage test makes every write route record exactly one event.
+- **Editable Milestones.** Tick, rename or re-date a Milestone and its Rock's status follows. A Rock's status decides whether it can be made an Issue, so a Milestone edit and Make it an Issue both take a row lock on the Rock first, and each Milestone carries a `version` (a stale edit gets 409 `stale_write`).
 
 ## Decisions
 **[docs/decisions.md](docs/decisions.md)** (one page): data model, API design, real-time and recovery, duplicate-free Make it an Issue, frozen summaries.
@@ -46,7 +47,7 @@ It reseeds a database and prints the JSON for `APP_NOW`; the default-date output
 
 ## Known limitations
 - Summaries are computed on read, not frozen (see decision 5).
-- Scores and milestone completion carry no timestamps, so "as of now" can't hide them at earlier dates.
+- Scores and Milestones keep only their latest write time, so "as of now" can't hide them at earlier dates (the audit trail has each change).
 - Audit trail: the app writes its own events, so the API's credentials could add a false one or change data without one (never alter a recorded one). Event ids share one sequence: gaps hint at how busy other teams are.
 - Security: no CSRF token (SameSite=Lax cookie, JSON-only bodies). Sessions are stateless and expire after 12 h, so logout can't revoke a copied cookie. Outside local development set `POSTGRES_PASSWORD` (before the first `up`), `L10_APP_DB_PASSWORD`, `SESSION_SECRET` and `COOKIE_SECURE=1`.
 - No facilitator handoff, and no dark-mode toggle.

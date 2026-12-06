@@ -252,3 +252,46 @@ test("bonus: the audit trail records who changed what, and another browser sees 
     await second.close();
   }
 });
+
+/** P12: ms5 back to "not done" through the API (its version as listed now), so the test owns its starting state. */
+async function ms5NotDone(base: string) {
+  const api = await request.newContext({ baseURL: base });
+  await api.post("/api/auth/login", { data: { user_id: "u3" } });
+  const r2 = (await (await api.get("/api/teams/team_lead/rocks")).json()).find((r: { id: string }) => r.id === "r2");
+  const ms5 = r2.milestones.find((m: { id: string }) => m.id === "ms5");
+  if (ms5.done) expect((await api.patch("/api/milestones/ms5", { data: { done: false } })).ok()).toBe(true);
+  await api.dispose();
+}
+
+test("P12: ticking a Milestone moves its Rock's status in another browser, live", async ({ browser, baseURL }) => {
+  await ms5NotDone(baseURL!);
+  const second = await firefox.launch();
+  const casey = await signIn(browser, "u3"); // Chromium
+  const blake = await signIn(second, "u2"); // Firefox
+  try {
+    await expect(blake.getByTestId("live-status")).toHaveAttribute("data-status", "live");
+    await expect(blake.getByTestId("rock-r2")).toContainText("Off track"); // ms5 is past due
+
+    await casey.getByTestId("rock-r2").getByRole("button", { name: /Hire VP of Sales/ }).click();
+    // the box shows the server's answer, so it ticks once the save lands (not on the click itself)
+    await casey.getByLabel("Shortlist of 5: not done").click();
+    await expect(casey.getByLabel("Shortlist of 5: done")).toBeChecked();
+
+    // Blake didn't reload or expand anything: the Rock's status and progress follow, and the feed says why.
+    await expect(blake.getByTestId("rock-r2")).toContainText("On track", { timeout: FOLLOW_MS });
+    await expect(blake.getByTestId("rock-r2")).toContainText("25%");
+    await expect(blake.getByTestId("activity").locator("li").first())
+      .toContainText("Casey Cho changed Milestone “Shortlist of 5”: marked it done", { timeout: FOLLOW_MS });
+
+    // An Observer sees the Milestones but can't change them.
+    const observer = await signIn(browser, "u5");
+    await observer.getByTestId("rock-r2").getByRole("button", { name: /Hire VP of Sales/ }).click();
+    await expect(observer.getByTestId("milestone-ms5")).toBeVisible();
+    await expect(observer.getByTestId("milestone-ms5").locator('input[type="checkbox"]')).toHaveCount(0);
+    await expect(observer.getByTestId("milestone-ms5").getByRole("button")).toHaveCount(0);
+  } finally {
+    await blake.context().close();
+    await second.close();
+    await ms5NotDone(baseURL!); // r2 off track again, for the other browser project and for the next run
+  }
+});

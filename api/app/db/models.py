@@ -24,11 +24,12 @@ ROLES = ("admin", "team_member", "observer")
 GOAL_TYPES = ("at_least", "at_most", "between", "exactly")
 ROCK_STATUSES = ("on_track", "off_track", "complete")
 SECTIONS = ("scorecard", "ids", "conclude")
-AUDIT_ENTITIES = ("issue", "todo", "score", "meeting")
+AUDIT_ENTITIES = ("issue", "todo", "score", "meeting", "milestone")
 AUDIT_ACTIONS = (
     "issue.created", "issue.raised", "issue.priority_changed", "issue.solved",
     "todo.created", "todo.done", "todo.undone", "score.set",
     "meeting.started", "meeting.joined", "meeting.advanced", "meeting.rated", "meeting.ended",
+    "milestone.updated",
 )
 # every value in an event's `changes` is a [before, after] pair (silent: an array isn't an object, rejected below)
 AUDIT_CHANGES_ARE_PAIRS = ("jsonb_typeof(changes) = 'object' AND NOT jsonb_path_exists("
@@ -151,6 +152,7 @@ class Rock(Base):
     owner_id: Mapped[str] = mapped_column(Id)
     quarter: Mapped[str] = mapped_column(String(7))
     status: Mapped[str] = mapped_column(String(16))  # the seeded status; displayed status is computed
+    updated_at: Mapped[datetime | None] = mapped_column(Ts)  # when one of its Milestones last changed (P12)
 
 
 class Milestone(Base):
@@ -161,6 +163,8 @@ class Milestone(Base):
     title: Mapped[str] = mapped_column(Text)
     due_date: Mapped[date] = mapped_column(Date)
     done: Mapped[bool] = mapped_column(server_default=text("false"))
+    version: Mapped[int] = mapped_column(server_default=text("1"))  # lost-update protection (P12)
+    updated_at: Mapped[datetime | None] = mapped_column(Ts)  # last app write (null for untouched seed rows)
 
 
 class Issue(Base):

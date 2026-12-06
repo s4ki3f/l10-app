@@ -43,6 +43,13 @@ def test_the_role_may_write_exactly_what_the_app_writes(db):
         "SELECT array_agg(column_name::text ORDER BY column_name) FROM information_schema.column_privileges "
         "WHERE grantee = :r AND table_name = 'audit_events' AND privilege_type = 'INSERT'"), {"r": ROLE}).scalar()
     assert audit_insert == sorted(["team_id", "actor_id", "action", "entity_type", "entity_id", "entity_label", "changes", "at"])
+    column_updates = dict(db.execute(text(
+        "SELECT table_name, array_agg(column_name::text ORDER BY column_name) FROM information_schema.column_privileges "
+        "WHERE grantee = :r AND privilege_type = 'UPDATE' AND table_name NOT IN (SELECT table_name FROM "
+        "information_schema.role_table_grants WHERE grantee = :r AND privilege_type = 'UPDATE') GROUP BY table_name"),
+        {"r": ROLE}).all())
+    assert column_updates == {"milestones": ["done", "due_date", "title", "updated_at", "version"],  # never rock_id
+                              "rocks": ["updated_at"]}  # also what lets the app row-lock a Rock (P12)
     unreadable = db.execute(text("SELECT count(*) FROM pg_tables WHERE schemaname = 'public' "
                                  "AND NOT has_table_privilege(:r, format('%I.%I', schemaname, tablename), 'SELECT')"), {"r": ROLE}).scalar()
     assert unreadable == 0

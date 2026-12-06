@@ -165,7 +165,8 @@ def team_scoped_routes():
 def fill(path: str) -> str:
     # point every id at a Leadership record that Sales-only u6 must not reach
     return re.sub(r"\{(\w+)\}", lambda mt: {"team_id": "team_lead", "issue_id": "i1", "todo_id": "t30",
-                                             "meeting_id": "mt1", "measurable_id": "m1", "week": "2026-11-02", "rock_id": "r2"}.get(mt.group(1), "x"), path)
+                                             "meeting_id": "mt1", "measurable_id": "m1", "week": "2026-11-02", "rock_id": "r2",
+                                             "milestone_id": "ms5"}.get(mt.group(1), "x"), path)
 
 
 # A minimal VALID body per write route, so validation can't answer first and hide a missing guard.
@@ -177,6 +178,7 @@ VALID_BODY = {
     ("PUT", "/measurables/{measurable_id}/weeks/{week}/score"): {"value": 1},
     ("POST", "/meetings/{meeting_id}/advance"): {"from_section": "scorecard"},
     ("PUT", "/meetings/{meeting_id}/rating"): {"rating": 5},
+    ("PATCH", "/milestones/{milestone_id}"): {"done": True},
 }
 OBSERVER_MAY = {("POST", "/meetings/{meeting_id}/join")}  # Observers can join meetings
 

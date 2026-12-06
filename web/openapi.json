@@ -2610,6 +2610,117 @@
     }
    }
   },
+  "/milestones/{milestone_id}": {
+   "patch": {
+    "tags": [
+     "rocks"
+    ],
+    "summary": "Edit a Milestone (done, title, due date); its Rock's status follows",
+    "operationId": "edit_milestone_milestones__milestone_id__patch",
+    "parameters": [
+     {
+      "name": "milestone_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "pattern": "^[A-Za-z0-9_-]{1,64}$",
+       "description": "Record id, e.g. team_lead, i5, mt_3f2a\u2026",
+       "title": "Milestone Id"
+      },
+      "description": "Record id, e.g. team_lead, i5, mt_3f2a\u2026"
+     },
+     {
+      "name": "l10_session",
+      "in": "cookie",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "L10 Session"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/MilestonePatch"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/MilestoneOut"
+        }
+       }
+      }
+     },
+     "409": {
+      "description": "stale_write: someone changed this Milestone after you loaded it",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorOut"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Not signed in (no, forged, malformed or expired session)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorOut"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "Your role can't do this (Observers can read but not change data)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorOut"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not found, or not in a team you can see (indistinguishable on purpose)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Invalid input (field errors listed in error.fields)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorOut"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
   "/teams/{team_id}/audit": {
    "get": {
     "tags": [
@@ -2672,7 +2783,8 @@
           "issue",
           "todo",
           "score",
-          "meeting"
+          "meeting",
+          "milestone"
          ],
          "type": "string"
         },
@@ -2895,7 +3007,8 @@
        "issue",
        "todo",
        "score",
-       "meeting"
+       "meeting",
+       "milestone"
       ],
       "title": "Type"
      },
@@ -2947,7 +3060,8 @@
        "meeting.joined",
        "meeting.advanced",
        "meeting.rated",
-       "meeting.ended"
+       "meeting.ended",
+       "milestone.updated"
       ],
       "title": "Action"
      },
@@ -3545,6 +3659,10 @@
       "type": "string",
       "title": "Id"
      },
+     "version": {
+      "type": "integer",
+      "title": "Version"
+     },
      "title": {
       "type": "string",
       "title": "Title"
@@ -3566,12 +3684,71 @@
     "type": "object",
     "required": [
      "id",
+     "version",
      "title",
      "due_date",
      "done",
      "past_due"
     ],
     "title": "MilestoneOut"
+   },
+   "MilestonePatch": {
+    "properties": {
+     "done": {
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Done"
+     },
+     "title": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 200,
+        "minLength": 1,
+        "pattern": "^[^\\x00]*$"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Title"
+     },
+     "due_date": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Due Date"
+     },
+     "expected_version": {
+      "anyOf": [
+       {
+        "type": "integer",
+        "minimum": 0.0,
+        "description": "Lost-update protection: the version you saw (0 = no score yet). A mismatch returns 409 stale_write with the current value. Omit for last-save-wins."
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Expected Version"
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "title": "MilestonePatch",
+    "description": "Change any of done, title and due date; at least one. Editing a Milestone can change its Rock's status."
    },
    "PersonRef": {
     "properties": {

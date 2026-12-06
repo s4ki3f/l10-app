@@ -4,7 +4,7 @@ from decimal import Decimal
 from typing import Annotated, Any, Literal
 
 from fastapi import Path
-from pydantic import BaseModel, ConfigDict, Field, StringConstraints
+from pydantic import BaseModel, ConfigDict, Field, StrictBool, StringConstraints, model_validator
 
 from ..db.models import AUDIT_ACTIONS, AUDIT_ENTITIES
 
@@ -274,10 +274,25 @@ class TodoList(BaseModel):
 
 class MilestoneOut(BaseModel):
     id: str
+    version: int
     title: str
     due_date: date
     done: bool
     past_due: bool
+
+
+class MilestonePatch(Strict):
+    """Change any of done, title and due date; at least one. Editing a Milestone can change its Rock's status."""
+    done: StrictBool | None = None
+    title: Title | None = None
+    due_date: date | None = None
+    expected_version: ExpectedVersion | None = None
+
+    @model_validator(mode="after")
+    def _something(self):
+        if self.done is None and self.title is None and self.due_date is None:
+            raise ValueError("give at least one of done, title, due_date")
+        return self
 
 
 class RockOut(BaseModel):

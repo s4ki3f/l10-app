@@ -19,4 +19,5 @@ export const AFFECTS: Record<string, Topic[]> = {
   issues: ["issues", "scorecard", "rocks", "todos", "activity"], // cells, Rocks and To-Dos show their open Issue
   todos: ["todos", "meeting", "activity"], // Conclude lists the meeting's new To-Dos
   meeting: ["meeting", "activity"],
+  rocks: ["rocks", "activity"], // a Milestone edit moves its Rock's status and progress
 };

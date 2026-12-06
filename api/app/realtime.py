@@ -23,7 +23,7 @@ from sqlalchemy.orm import Session
 from .settings import database_url
 
 CHANNEL = "l10_events"
-TOPICS = ("scorecard", "issues", "todos", "meeting")
+TOPICS = ("scorecard", "issues", "todos", "meeting", "rocks")
 RESYNC = {"topic": "resync"}  # "you may have missed hints: refetch everything"
 log = logging.getLogger("l10.realtime")
 

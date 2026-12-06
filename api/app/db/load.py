@@ -76,6 +76,8 @@ def last_app_write(session: Session):
         select(func.max(m.Issue.updated_at)),
         select(func.max(m.Todo.updated_at)),
         select(func.max(m.Score.updated_at)),
+        select(func.max(m.Milestone.updated_at)),
+        select(func.max(m.Rock.updated_at)),
         select(func.max(func.greatest(m.Meeting.started_at, m.Meeting.section_started_at, m.Meeting.ended_at)))
         .where(m.Meeting.id.like(literal_column("'mt\\_%'"))),
         select(func.max(m.MeetingAttendee.joined_at)),

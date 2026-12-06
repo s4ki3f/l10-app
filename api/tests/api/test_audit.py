@@ -30,6 +30,7 @@ EXPECTED = {
     ("POST", "/measurables/{measurable_id}/weeks/{week}/issue"): ("issue.raised", "u3"),
     ("POST", "/rocks/{rock_id}/issue"): ("issue.raised", "u3"),
     ("POST", "/todos/{todo_id}/issue"): ("issue.raised", "u3"),
+    ("PATCH", "/milestones/{milestone_id}"): ("milestone.updated", "u3"),
     ("POST", "/teams/{team_id}/meetings"): ("meeting.started", "u3"),
     ("POST", "/meetings/{meeting_id}/join"): ("meeting.joined", "u2"),
     ("POST", "/meetings/{meeting_id}/advance"): ("meeting.advanced", "u3"),

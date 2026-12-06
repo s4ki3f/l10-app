@@ -67,8 +67,10 @@ def rows_from_seed(seed: dict) -> list[tuple[type, list[dict]]]:
         ]),
         (Score, [{"measurable_id": s["measurable_id"], "week_start": _d(s["week_start"]), "value": _n(s["value"]), "updated_at": None, "updated_by": None,
                   "version": 1} for s in seed["scores"]]),
-        (Rock, [{k: r[k] for k in ("id", "team_id", "title", "owner_id", "quarter", "status")} for r in seed["rocks"]]),
-        (Milestone, [{**{k: m[k] for k in ("id", "rock_id", "title", "done")}, "due_date": _d(m["due_date"])} for m in seed["milestones"]]),
+        (Rock, [{**{k: r[k] for k in ("id", "team_id", "title", "owner_id", "quarter", "status")}, "updated_at": None}
+                for r in seed["rocks"]]),
+        (Milestone, [{**{k: m[k] for k in ("id", "rock_id", "title", "done")}, "due_date": _d(m["due_date"]),
+                      "version": 1, "updated_at": None} for m in seed["milestones"]]),
         (Issue, [
             {
                 **{k: i[k] for k in ("id", "team_id", "title", "owner_id", "priority", "resolution_note")},

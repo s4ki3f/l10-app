@@ -122,6 +122,11 @@ export const call = {
     }).then(unwrap),
   issueFromRock: (rockId: string) =>
     api.POST("/rocks/{rock_id}/issue", { params: { path: { rock_id: rockId } } }).then(unwrap),
+  editMilestone: (milestoneId: string, change: { done?: boolean; title?: string; due_date?: string }, expectedVersion: number) =>
+    api.PATCH("/milestones/{milestone_id}", {
+      params: { path: { milestone_id: milestoneId } },
+      body: { ...change, expected_version: expectedVersion },
+    }).then(unwrap),
   issueFromTodo: (todoId: string) =>
     api.POST("/todos/{todo_id}/issue", { params: { path: { todo_id: todoId } } }).then(unwrap),
   createIssue: (teamId: string, title: string, priority: number | null) =>

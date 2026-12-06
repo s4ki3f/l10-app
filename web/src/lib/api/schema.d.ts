@@ -481,6 +481,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/milestones/{milestone_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Edit a Milestone (done, title, due date); its Rock's status follows */
+        patch: operations["edit_milestone_milestones__milestone_id__patch"];
+        trace?: never;
+    };
     "/teams/{team_id}/audit": {
         parameters: {
             query?: never;
@@ -564,7 +581,7 @@ export interface components {
              * Type
              * @enum {string}
              */
-            type: "issue" | "todo" | "score" | "meeting";
+            type: "issue" | "todo" | "score" | "meeting" | "milestone";
             /**
              * Id
              * @description An Issue, To-Do or meeting id; a score cell is "<measurable id>:<week's Monday>"
@@ -590,7 +607,7 @@ export interface components {
              * Action
              * @enum {string}
              */
-            action: "issue.created" | "issue.raised" | "issue.priority_changed" | "issue.solved" | "todo.created" | "todo.done" | "todo.undone" | "score.set" | "meeting.started" | "meeting.joined" | "meeting.advanced" | "meeting.rated" | "meeting.ended";
+            action: "issue.created" | "issue.raised" | "issue.priority_changed" | "issue.solved" | "todo.created" | "todo.done" | "todo.undone" | "score.set" | "meeting.started" | "meeting.joined" | "meeting.advanced" | "meeting.rated" | "meeting.ended" | "milestone.updated";
             entity: components["schemas"]["AuditEntity"];
             /**
              * Changes
@@ -815,6 +832,8 @@ export interface components {
         MilestoneOut: {
             /** Id */
             id: string;
+            /** Version */
+            version: number;
             /** Title */
             title: string;
             /**
@@ -826,6 +845,20 @@ export interface components {
             done: boolean;
             /** Past Due */
             past_due: boolean;
+        };
+        /**
+         * MilestonePatch
+         * @description Change any of done, title and due date; at least one. Editing a Milestone can change its Rock's status.
+         */
+        MilestonePatch: {
+            /** Done */
+            done?: boolean | null;
+            /** Title */
+            title?: string | null;
+            /** Due Date */
+            due_date?: string | null;
+            /** Expected Version */
+            expected_version?: number | null;
         };
         /** PersonRef */
         PersonRef: {
@@ -2826,6 +2859,80 @@ export interface operations {
             };
         };
     };
+    edit_milestone_milestones__milestone_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Record id, e.g. team_lead, i5, mt_3f2a… */
+                milestone_id: string;
+            };
+            cookie?: {
+                l10_session?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MilestonePatch"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MilestoneOut"];
+                };
+            };
+            /** @description Not signed in (no, forged, malformed or expired session) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Your role can't do this (Observers can read but not change data) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Not found, or not in a team you can see (indistinguishable on purpose) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description stale_write: someone changed this Milestone after you loaded it */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Invalid input (field errors listed in error.fields) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
     team_audit_teams__team_id__audit_get: {
         parameters: {
             query?: {
@@ -2833,7 +2940,7 @@ export interface operations {
                 /** @description Only events older than this id (from next_before) */
                 before?: number | null;
                 /** @description Only events about this kind of record */
-                entity_type?: ("issue" | "todo" | "score" | "meeting") | null;
+                entity_type?: ("issue" | "todo" | "score" | "meeting" | "milestone") | null;
                 /** @description One record's history: an Issue, To-Do or meeting id, or a score cell as <measurable id>:<YYYY-MM-DD> */
                 entity_id?: string | null;
             };

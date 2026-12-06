@@ -45,6 +45,13 @@ export function describe(e: AuditEvent, unitOf: (measurableId: string) => string
       return was("rating") == null ? `rated the meeting ${now("rating")}/10`
         : `changed their rating from ${was("rating")}/10 to ${now("rating")}/10`;
     case "meeting.ended": return `ended the ${e.entity.label}`;
+    case "milestone.updated": {
+      const parts: string[] = [];
+      if ("done" in e.changes) parts.push(now("done") ? "marked it done" : "reopened it");
+      if ("title" in e.changes) parts.push(`renamed it “${now("title")}”`);
+      if ("due_date" in e.changes) parts.push(`moved it from ${formatDay(String(was("due_date")))} to ${formatDay(String(now("due_date")))}`);
+      return `changed Milestone ${label}: ${parts.join(", ")}`;
+    }
     default: {
       const unphrased: never = e.action; // a new action must be put into words here: TypeScript fails until it is
       return `${unphrased} ${label}`;
