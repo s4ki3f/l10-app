@@ -51,12 +51,30 @@ class TestEditing:
         assert body["current"] == {"title": "Shortlist of 5", "due_date": "2026-11-10", "done": True, "version": 2}
         assert milestone(c, "r2", "ms5")["title"] == "Shortlist of 5"
 
-    def test_the_same_values_again_write_nothing(self, as_user):
+    def test_the_same_values_again_write_nothing(self, as_user, session):
+        floor = session.scalar(select(m.AuditEvent.id).order_by(m.AuditEvent.id.desc()).limit(1)) or 0
         c = as_user("u3")
         r = c.patch("/milestones/ms5", json={"done": False, "title": "Shortlist of 5", "expected_version": 1})
         assert (r.status_code, r.json()["version"]) == (200, 1)
+        session.expire_all()
+        assert session.get(m.Milestone, "ms5").updated_at is None and session.get(m.Rock, "r2").updated_at is None
+        assert session.scalars(select(m.AuditEvent).where(m.AuditEvent.id > floor)).all() == []
 
-    @pytest.mark.parametrize("body", [{}, {"title": "  "}, {"done": None}, {"rock_id": "r1"}, {"done": "yes"}])
+    def test_the_same_values_on_a_stale_version_are_still_409(self, as_user):
+        c = as_user("u3")
+        assert c.patch("/milestones/ms5", json={"title": "Renamed"}).status_code == 200  # now version 2
+        r = c.patch("/milestones/ms5", json={"title": "Renamed", "expected_version": 1})
+        assert (r.status_code, r.json()["error"]["code"]) == (409, "stale_write")
+
+    def test_another_quarters_milestones_are_409(self, as_user):
+        from datetime import timedelta
+
+        app.state.clock = FrozenClock(NOW + timedelta(days=60))  # 2027-Q1: the Rocks list no longer shows r2
+        r = as_user("u3").patch("/milestones/ms5", json={"done": True})
+        assert (r.status_code, r.json()["error"]["code"]) == (409, "not_current_quarter")
+
+    @pytest.mark.parametrize("body", [{}, {"title": "  "}, {"done": None}, {"rock_id": "r1"}, {"done": "yes"},
+                                      {"due_date": 0}, {"due_date": "2026-11-10T00:00:00"}, {"done": True, "expected_version": 0}])
     def test_bad_bodies_are_422(self, as_user, body):
         assert as_user("u3").patch("/milestones/ms5", json=body).status_code == 422
 
@@ -86,6 +104,8 @@ class TestAudit:
 
 @pytest.fixture
 def real_db(committed_engine):
+    """Committed requests on their own connections. Teardown restores ms5/r2, but their audit events stay (the
+    trail is append-only): tests that read events filter by id floor or take the latest, never count them."""
     factory = sessionmaker(committed_engine, expire_on_commit=False)
 
     def per_request():

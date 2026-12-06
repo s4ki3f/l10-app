@@ -3735,8 +3735,8 @@
       "anyOf": [
        {
         "type": "integer",
-        "minimum": 0.0,
-        "description": "Lost-update protection: the version you saw (0 = no score yet). A mismatch returns 409 stale_write with the current value. Omit for last-save-wins."
+        "minimum": 1.0,
+        "description": "Lost-update protection: the version you saw. A mismatch returns 409 stale_write with what is stored. Omit for last-save-wins."
        },
        {
         "type": "null"

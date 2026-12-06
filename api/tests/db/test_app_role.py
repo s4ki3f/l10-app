@@ -65,6 +65,16 @@ def test_the_app_reads_and_writes_its_data(as_app):
         assert last_app_write(s).isoformat() == "2026-11-11T16:00:00+00:00"  # startup's clock resume (it swallows errors)
 
 
+def test_milestone_and_rock_rights_stop_at_what_users_edit(as_app):
+    """P12: the app edits a Milestone's own fields and stamps its Rock; it can't move a Milestone or change a Rock."""
+    as_app.execute(text("UPDATE milestones SET done = true, version = version + 1 WHERE id = 'ms5'"))
+    as_app.execute(text("SELECT id FROM rocks WHERE id = 'r2' FOR NO KEY UPDATE"))  # the Rock lock
+    for sql in ["UPDATE milestones SET rock_id = 'r1' WHERE id = 'ms5'", "UPDATE rocks SET status = 'complete'",
+                "UPDATE rocks SET owner_id = 'u3'", "DELETE FROM milestones", "INSERT INTO milestones (id, rock_id, "
+                "title, due_date) VALUES ('ms_x', 'r2', 'x', '2026-12-01')"]:
+        refused(as_app, sql, "permission denied for table")
+
+
 def test_history_cant_be_rewritten_even_with_the_purge_opt_in(as_app):
     as_app.execute(text(EVENT))
     as_app.execute(text("SET LOCAL l10.audit_purge = 'on'"))  # anyone may set it; it only helps a role that may delete

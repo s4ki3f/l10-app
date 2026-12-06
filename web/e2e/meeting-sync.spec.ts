@@ -253,13 +253,15 @@ test("bonus: the audit trail records who changed what, and another browser sees 
   }
 });
 
-/** P12: ms5 back to "not done" through the API (its version as listed now), so the test owns its starting state. */
+/** P12: ms5 back to its seeded values through the API (its version as listed now), so the test owns its starting state. */
 async function ms5NotDone(base: string) {
   const api = await request.newContext({ baseURL: base });
   await api.post("/api/auth/login", { data: { user_id: "u3" } });
   const r2 = (await (await api.get("/api/teams/team_lead/rocks")).json()).find((r: { id: string }) => r.id === "r2");
   const ms5 = r2.milestones.find((m: { id: string }) => m.id === "ms5");
-  if (ms5.done) expect((await api.patch("/api/milestones/ms5", { data: { done: false } })).ok()).toBe(true);
+  const seed = { done: false, title: "Shortlist of 5", due_date: "2026-11-10" };
+  if (ms5.done || ms5.title !== seed.title || ms5.due_date !== seed.due_date)
+    expect((await api.patch("/api/milestones/ms5", { data: seed })).ok()).toBe(true);
   await api.dispose();
 }
 
@@ -274,8 +276,9 @@ test("P12: ticking a Milestone moves its Rock's status in another browser, live"
 
     await casey.getByTestId("rock-r2").getByRole("button", { name: /Hire VP of Sales/ }).click();
     // the box shows the server's answer, so it ticks once the save lands (not on the click itself)
-    await casey.getByLabel("Shortlist of 5: not done").click();
-    await expect(casey.getByLabel("Shortlist of 5: done")).toBeChecked();
+    const box = casey.getByRole("checkbox", { name: "Shortlist of 5" });
+    await box.click();
+    await expect(box).toBeChecked();
 
     // Blake didn't reload or expand anything: the Rock's status and progress follow, and the feed says why.
     await expect(blake.getByTestId("rock-r2")).toContainText("On track", { timeout: FOLLOW_MS });
@@ -285,13 +288,38 @@ test("P12: ticking a Milestone moves its Rock's status in another browser, live"
 
     // An Observer sees the Milestones but can't change them.
     const observer = await signIn(browser, "u5");
+    try {
     await observer.getByTestId("rock-r2").getByRole("button", { name: /Hire VP of Sales/ }).click();
     await expect(observer.getByTestId("milestone-ms5")).toBeVisible();
     await expect(observer.getByTestId("milestone-ms5").locator('input[type="checkbox"]')).toHaveCount(0);
     await expect(observer.getByTestId("milestone-ms5").getByRole("button")).toHaveCount(0);
+    } finally { await observer.context().close(); }
   } finally {
+    await casey.context().close();
     await blake.context().close();
     await second.close();
     await ms5NotDone(baseURL!); // r2 off track again, for the other browser project and for the next run
+  }
+});
+
+test("P12: an edit form left open doesn't overwrite a rename made meanwhile (stale_write)", async ({ browser, baseURL }) => {
+  await ms5NotDone(baseURL!);
+  const casey = await signIn(browser, "u3");
+  const api = await request.newContext({ baseURL: baseURL! });
+  try {
+    await casey.getByTestId("rock-r2").getByRole("button", { name: /Hire VP of Sales/ }).click();
+    await casey.getByRole("button", { name: "Edit Shortlist of 5" }).click();
+    // Blake renames it while Casey's form is open; the live hint refetches the row underneath the form
+    await api.post("/api/auth/login", { data: { user_id: "u2" } });
+    expect((await api.patch("/api/milestones/ms5", { data: { title: "Shortlist of 3" } })).ok()).toBe(true);
+    await casey.getByLabel("Due date").fill("2026-11-30");
+    await casey.getByRole("button", { name: "Save" }).click();
+    await expect(casey.getByText("Your change wasn't saved")).toBeVisible();
+    await expect(casey.getByTestId("milestone-ms5")).toContainText("Shortlist of 3"); // Blake's rename stands
+    await expect(casey.getByTestId("milestone-ms5")).toContainText("due Nov 10");
+  } finally {
+    await api.dispose();
+    await casey.context().close();
+    await ms5NotDone(baseURL!);
   }
 });

@@ -90,6 +90,8 @@ def edit_milestone(milestone_id: IdPath, body: MilestonePatch, user: CurrentUser
         raise not_found("milestone")
     load_in_team(db, m.Rock, ms.rock_id, user, write=True, what="milestone")  # the Rock's team decides; same 404
     rock = lock_rock(db, ms.rock_id)
+    if rock.quarter != quarter_of(local_date(at)):  # same scope as the Rocks list and Make it an Issue
+        raise conflict("not_current_quarter", "only this quarter's Milestones can be edited")
     ms = db.get(m.Milestone, milestone_id, populate_existing=True)  # as committed, now that the Rock is ours
     wanted = {k: v for k, v in body.model_dump(include={"done", "title", "due_date"}).items() if v is not None}
     changes = {k: [getattr(ms, k), v] for k, v in wanted.items() if getattr(ms, k) != v}

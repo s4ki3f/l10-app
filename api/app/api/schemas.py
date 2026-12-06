@@ -1,10 +1,11 @@
 """Request and response models. Inputs are validated here, at the edge; the DB constraints back them up."""
+import re
 from datetime import date, datetime
 from decimal import Decimal
 from typing import Annotated, Any, Literal
 
 from fastapi import Path
-from pydantic import BaseModel, ConfigDict, Field, StrictBool, StringConstraints, model_validator
+from pydantic import BaseModel, BeforeValidator, ConfigDict, Field, StrictBool, StringConstraints, model_validator
 
 from ..db.models import AUDIT_ACTIONS, AUDIT_ENTITIES
 
@@ -281,12 +282,23 @@ class MilestoneOut(BaseModel):
     past_due: bool
 
 
+def _iso_date_only(v):
+    if not (isinstance(v, str) and re.fullmatch(r"\d{4}-\d{2}-\d{2}", v)):
+        raise ValueError("a date as YYYY-MM-DD")
+    return v
+
+
+IsoDate = Annotated[date, BeforeValidator(_iso_date_only)]  # not 0 (1970-01-01) or a datetime string
+
+
 class MilestonePatch(Strict):
     """Change any of done, title and due date; at least one. Editing a Milestone can change its Rock's status."""
     done: StrictBool | None = None
     title: Title | None = None
-    due_date: date | None = None
-    expected_version: ExpectedVersion | None = None
+    due_date: IsoDate | None = None
+    expected_version: Annotated[int, Field(ge=1, strict=True, description=(
+        "Lost-update protection: the version you saw. A mismatch returns 409 stale_write with what is stored. "
+        "Omit for last-save-wins."))] | None = None
 
     @model_validator(mode="after")
     def _something(self):
